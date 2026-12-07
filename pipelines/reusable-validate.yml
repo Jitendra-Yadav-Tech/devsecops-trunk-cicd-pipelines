@@ -1,0 +1,44 @@
+name: Reusable Stage - Terraform Validate
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: "Terraform environment directory (e.g., environments/nonprod or environments/prod)"
+        required: true
+        type: string
+      terraform_version:
+        required: false
+        type: string
+        default: "1.6.6"
+
+jobs:
+  validate:
+    name: Validate & Lint (${{ inputs.working_directory }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trunk/branch
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init (No Backend) & Validate
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Run TFLint
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          tflint --init || true
+          tflint --recursive

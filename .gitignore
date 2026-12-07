@@ -1,0 +1,12 @@
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+*.tfplan
+infracost-report.json
+tfsec-report.sarif
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

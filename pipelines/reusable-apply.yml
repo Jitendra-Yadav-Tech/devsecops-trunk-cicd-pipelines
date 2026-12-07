@@ -1,0 +1,64 @@
+name: Reusable Stage - Terraform Apply (Entra ID OIDC)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Target GitHub environment (nonprod or prod)"
+        required: true
+        type: string
+      working_directory:
+        description: "Terraform environment directory"
+        required: true
+        type: string
+      workspace:
+        description: "Terraform workspace name"
+        required: false
+        type: string
+        default: "default"
+    secrets:
+      AZURE_CLIENT_ID:
+        required: true
+      AZURE_TENANT_ID:
+        required: true
+      AZURE_SUBSCRIPTION_ID:
+        required: true
+
+jobs:
+  apply:
+    name: Apply Infrastructure (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout trunk (main)
+        uses: actions/checkout@v4
+
+      - name: Azure Login via Entra ID App Registration (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init & Workspace Select
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          terraform init
+          terraform workspace select "${{ inputs.workspace }}" || terraform workspace new "${{ inputs.workspace }}"
+
+      - name: Terraform Plan
+        working-directory: ${{ inputs.working_directory }}
+        run: terraform plan -out=tfplan -input=false
+
+      - name: Pre-Apply Governance Gate
+        run: python3 scripts/pre_apply_gate.py --env "${{ inputs.environment }}" --dir "${{ inputs.working_directory }}"
+
+      - name: Terraform Apply
+        working-directory: ${{ inputs.working_directory }}
+        run: terraform apply -auto-approve -input=false tfplan

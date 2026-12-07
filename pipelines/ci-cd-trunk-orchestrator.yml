@@ -1,0 +1,72 @@
+name: Trunk-Based DevSecOps Orchestrator
+
+on:
+  pull_request:
+    branches: ["main"]
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "0 2 * * *"
+
+jobs:
+  validate_nonprod:
+    uses: ./.github/workflows/reusable-validate.yml
+    with:
+      working_directory: "environments/nonprod"
+
+  validate_prod:
+    uses: ./.github/workflows/reusable-validate.yml
+    with:
+      working_directory: "environments/prod"
+
+  security_scan:
+    needs: [validate_nonprod, validate_prod]
+    uses: ./.github/workflows/reusable-security-scan.yml
+    with:
+      scan_path: "."
+
+  cost_estimation:
+    if: github.event_name == 'pull_request'
+    needs: [security_scan]
+    uses: ./.github/workflows/reusable-cost-estimation.yml
+    with:
+      working_directory: "environments/prod"
+    secrets:
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+
+  apply_nonprod:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [security_scan]
+    uses: ./.github/workflows/reusable-apply.yml
+    with:
+      environment: "nonprod"
+      working_directory: "environments/nonprod"
+      workspace: "nonprod"
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_NONPROD }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID_NONPROD }}
+
+  apply_prod:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [apply_nonprod]
+    uses: ./.github/workflows/reusable-apply.yml
+    with:
+      environment: "prod"
+      working_directory: "environments/prod"
+      workspace: "prod"
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_PROD }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID_PROD }}
+
+  drift_check_prod:
+    if: github.event_name == 'schedule'
+    uses: ./.github/workflows/reusable-drift-detection.yml
+    with:
+      environment: "prod"
+      working_directory: "environments/prod"
+    secrets:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_PROD }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID_PROD }}
