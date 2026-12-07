@@ -25,6 +25,13 @@ flowchart LR
     S4 --> S5["Stage 5: drift-detection (Scheduled Plan Check)"]
 ```
 
+### Branching Strategies & DevSecOps Shift-Left
+
+- **Trunk-Based Branching Strategy:** Single long-lived `main` branch; `feature/*` merges via PR and drives `dev-pipeline`, `qa-pipeline`, and `prod-pipeline` to Azure Cloud.
+- **Git Flow Strategy (Azure Repo):** Long-lived `main/master` and `develop` branches with `feature/*`, `release/*`, and `hotfix/*` targeting `Dev VM`, `QA VM`, and `Prod VM`.
+- **DevSecOps — Shift Left:** `SonarQube`, security scans, and build validation execute on PRs prior to merge.
+- **Build & Artifact Policy:** Frontend (`npm install`, `npm run build`, `Upload Dist` -> `/var/www/html`) builds per environment; Java / .NET follow **Build Once, Deploy to Multiple Environments**.
+
 ---
 
 ## 📁 Repository Structure
